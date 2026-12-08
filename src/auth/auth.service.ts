@@ -132,4 +132,37 @@ export class AuthService {
       throw e;
     }
   }
+
+
+    async verifyOtp(email: string, otp: string) {
+    const record = await this.prisma.otp.findUnique({ where: { email } });
+
+    if (!record || record.expiresAt <= new Date() || record.attempts >= MAX_ATTEMPTS) {
+      if (record) await this.prisma.otp.deleteMany({ where: { id: record.id } });
+      throw new BadRequestException(INVALID_OTP_MESSAGE);
+    }
+
+    const isValid = await bcrypt.compare(otp, record.codeHash);
+
+    if (!isValid) {
+      await this.prisma.otp.updateMany({
+        where: { id: record.id },
+        data: { attempts: { increment: 1 } },
+      });
+      // 3-noto'g'ri urinishdan keyin kod bekor qilinadi
+      await this.prisma.otp.deleteMany({
+        where: { id: record.id, attempts: { gte: MAX_ATTEMPTS } },
+      });
+      throw new BadRequestException(INVALID_OTP_MESSAGE);
+    }
+
+    // Tasdiqlangandan keyin o'chiriladi. count === 0 bo'lsa, kodni parallel so'rov
+    // allaqachon ishlatgan: bitta kod ikki marta ishlatilmasin.
+    const { count } = await this.prisma.otp.deleteMany({
+      where: { id: record.id, codeHash: record.codeHash },
+    });
+    if (count === 0) throw new BadRequestException(INVALID_OTP_MESSAGE);
+
+    return { message: 'Email tasdiqlandi' };
+  }
 }
