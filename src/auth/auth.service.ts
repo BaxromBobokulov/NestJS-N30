@@ -111,4 +111,25 @@ export class AuthService {
       throw e;
     }
   }
+
+
+    private async saveOtp(email: string, data: OtpData, now: Date) {
+    const cooldownStart = new Date(now.getTime() - RESEND_COOLDOWN_MS);
+
+    const { count } = await this.prisma.otp.updateMany({
+      where: { email, sentAt: { lte: cooldownStart } },
+      data,
+    });
+    if (count > 0) return;
+
+    try {
+      await this.prisma.otp.create({ data: { email, ...data } });
+    } catch (e) {
+      // P2002: bu email uchun kod bor va hali 60 soniya o'tmagan
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new HttpException(TRY_LATER_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      throw e;
+    }
+  }
 }
