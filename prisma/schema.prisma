@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  reader
+  author
+  admin
+}
+
+model User {
+  id             Int      @id @default(autoincrement())
+  username       String   @unique
+  email          String   @unique
+  password       String
+  avatarUrl      String?
+  bio            String?
+  role           UserRole @default(reader)
+  favoriteGenres String[] @default([])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("users")
+}
+
+// Email tasdiqlash kodlari (OTP). Kod o'zi emas, faqat bcrypt hash saqlanadi.
+model Otp {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  codeHash  String
+  attempts  Int      @default(0) // noto'g'ri urinishlar soni
+  expiresAt DateTime // yaratilgandan 2 daqiqa keyin
+  sentAt    DateTime @default(now()) // qayta yuborish 60 soniyalik cheklovi uchun
+
+  @@index([expiresAt])
+  @@map("otps")
+}
